@@ -3434,10 +3434,10 @@
       <!-- REKAP SUB-NAVIGATION (Tab Rekap Profil vs Daftar Selisih vs Semua Data) -->
       <section class="bg-white dark:bg-slate-800 rounded-2xl p-2 shadow-sm border border-slate-200 dark:border-slate-700 no-print">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
-          <button id="subtabProfileBtn" class="hidden recap-subtab-btn px-3 py-1.5 rounded-xl font-bold bg-brand-600 text-white shrink-0 transition">
+          <button id="subtabProfileBtn" style="display:none!important" class="hidden recap-subtab-btn px-3 py-1.5 rounded-xl font-bold bg-brand-600 text-white shrink-0 transition">
             Rekap per Kategori Barang
           </button>
-          <button id="subtabDiscrepancyBtn" class="hidden recap-subtab-btn px-3 py-1.5 rounded-xl font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 shrink-0 transition flex items-center gap-1.5">
+          <button id="subtabDiscrepancyBtn" style="display:none!important" class="hidden recap-subtab-btn px-3 py-1.5 rounded-xl font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 shrink-0 transition flex items-center gap-1.5">
             <span>Daftar Selisih (Audit)</span>
             <span id="recapDiscrepancyBadge" class="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-extrabold">0</span>
           </button>
@@ -9708,20 +9708,20 @@
       });
     }
 
-    // Render Sub-view 3: Master Data Terhitung
+    // Render Sub-view 3: Master Data Terhitung, dipisahkan per kategori
     function renderRecapMasterTable() {
       const tbody = document.getElementById('recapMasterTableBody');
+      if (!tbody) return;
       tbody.innerHTML = '';
 
-      const query = currentRecapMasterSearch.toLowerCase().trim();
-
+      const query = String(currentRecapMasterSearch || '').toLowerCase().trim();
       const countedItems = allItems.filter(item => {
         if (isExcludedNonSoItem(item) || isItemMarkedNotCounted(item)) return false;
         if (item.countQty === null || item.countQty === undefined) return false;
         if (query) {
-          const mName = item.name.toLowerCase().includes(query);
-          const mCat = item.cat.toLowerCase().includes(query);
-          const mLoc = (item.loc || '').toLowerCase().includes(query);
+          const mName = String(item.name || '').toLowerCase().includes(query);
+          const mCat = String(item.cat || '').toLowerCase().includes(query);
+          const mLoc = String(item.loc || '').toLowerCase().includes(query);
           const mId = String(item.id).includes(query);
           if (!mName && !mCat && !mLoc && !mId) return false;
         }
@@ -9730,56 +9730,104 @@
 
       if (countedItems.length === 0) {
         tbody.innerHTML = `
-          <tr>
-            <td colspan="10" class="py-8 text-center text-slate-400 text-xs">
-              Belum ada item terhitung yang cocok dengan pencarian.
-            </td>
-          </tr>
-        `;
+          <tr><td colspan="10" class="py-8 text-center text-slate-400 text-xs">
+            Belum ada item terhitung yang cocok dengan pencarian.
+          </td></tr>`;
         return;
       }
 
-      countedItems.forEach((item, idx) => {
-        const cQty = item.countQty;
-        const cMeter = (item.unitMeter && item.unitMeter > 0) ? (cQty * item.unitMeter) : (item.countMeter || 0);
-        const diffQty = cQty - item.sysQty;
-        const diffMeter = cMeter - item.sysMeter;
-
-        let badge = '';
-        if (Math.abs(diffQty) < 0.001) {
-          badge = '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Cocok</span>';
-        } else if (diffQty > 0) {
-          badge = `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">+${fmtNum(diffQty)}</span>`;
-        } else {
-          badge = `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">${fmtNum(diffQty)}</span>`;
-        }
-
-        const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-700/40 text-[11px]';
-        tr.innerHTML = `
-          <td class="py-2 px-2.5 text-center text-slate-400 font-bold">#${item.id}</td>
-          <td class="py-2 px-3 font-semibold text-slate-800 dark:text-slate-100 max-w-[200px] truncate" title="${item.name}">${item.name}</td>
-          <td class="py-2 px-2.5 text-right text-slate-500">${fmtNum(item.sysQty)}</td>
-          <td class="py-2 px-2.5 text-right font-bold text-slate-900 dark:text-white">${fmtNum(cQty)}</td>
-          <td class="py-2 px-2.5 text-right font-bold">${(diffQty > 0 ? '+' : '') + fmtNum(diffQty)}</td>
-          <td class="py-2 px-2.5 text-center">${renderBatchBadgeHtml(item.batch, true)}</td>
-          <td class="py-2 px-2.5 text-right text-slate-600 dark:text-slate-300">${getItemPackSize(item) > 1 ? fmtNum(cMeter, 1) + ' dus' : '-'}</td>
-          <td class="py-2 px-2 text-center">${badge}</td>
-          <td class="py-2 px-2.5 text-slate-600 dark:text-slate-300 truncate max-w-[80px]">${item.loc || '-'}</td>
-          <td class="py-2 px-2 text-center no-print">
-            ${isEditBlockedByLock(item)
-              ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-400 font-bold text-[10px]">🔒</span>`
-              : `<button class="btn-master-edit p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-600 text-brand-600" data-id="${item.id}" title="Edit">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                  </svg>
-                </button>`}
-          </td>
-        `;
-        tbody.appendChild(tr);
+      // Kelompok kategori dibuat berdasarkan kategori master barang.
+      const categoryGroups = new Map();
+      countedItems.forEach(item => {
+        const rawCat = String(item.cat || '').trim() || 'Lainnya';
+        const key = (typeof normalizeSummaryCategoryKey === 'function')
+          ? (normalizeSummaryCategoryKey(rawCat) || rawCat)
+          : rawCat;
+        if (!categoryGroups.has(key)) categoryGroups.set(key, { label: rawCat, items: [] });
+        categoryGroups.get(key).items.push(item);
       });
 
-      document.querySelectorAll('.btn-master-edit').forEach(btn => {
+      const groups = Array.from(categoryGroups.entries()).sort((a, b) =>
+        String(a[1].label).localeCompare(String(b[1].label), 'id', { sensitivity: 'base' })
+      );
+
+      let globalIndex = 0;
+      groups.forEach(([categoryKey, group], groupIndex) => {
+        const catItems = group.items.sort((a, b) =>
+          String(a.name || '').localeCompare(String(b.name || ''), 'id', { sensitivity: 'base' }) || Number(a.id) - Number(b.id)
+        );
+        const countedQty = catItems.reduce((sum, item) => sum + (Number(item.countQty) || 0), 0);
+        const systemQty = catItems.reduce((sum, item) => sum + (Number(item.sysQty) || 0), 0);
+        const variance = countedQty - systemQty;
+        const matched = catItems.filter(item => Math.abs((Number(item.countQty) || 0) - (Number(item.sysQty) || 0)) < 0.001).length;
+
+        // Baris judul kategori dan ringkasan singkat sebagai pembatas visual.
+        const sectionRow = document.createElement('tr');
+        sectionRow.className = 'bg-slate-200/90 dark:bg-slate-700 border-y-2 border-slate-300 dark:border-slate-500';
+        sectionRow.innerHTML = `
+          <td colspan="10" class="px-3 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-brand-600 text-white text-[10px] font-black">${groupIndex + 1}</span>
+                <span class="font-extrabold text-slate-800 dark:text-white text-xs uppercase tracking-wide">${group.label}</span>
+                <span class="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${catItems.length} item</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                <span>Terhitung: ${catItems.length}</span>
+                <span>QTY Sistem: ${fmtNum(systemQty)}</span>
+                <span>QTY Fisik: ${fmtNum(countedQty)}</span>
+                <span class="${Math.abs(variance) < 0.001 ? 'text-emerald-700 dark:text-emerald-300' : (variance > 0 ? 'text-blue-700 dark:text-blue-300' : 'text-rose-700 dark:text-rose-300')}">Selisih: ${(variance > 0 ? '+' : '') + fmtNum(variance)}</span>
+                <span>Cocok: ${matched}/${catItems.length}</span>
+              </div>
+            </div>
+          </td>`;
+        tbody.appendChild(sectionRow);
+
+        catItems.forEach(item => {
+          globalIndex++;
+          const cQty = Number(item.countQty) || 0;
+          const cMeter = (item.unitMeter && item.unitMeter > 0) ? (cQty * item.unitMeter) : (Number(item.countMeter) || 0);
+          const diffQty = cQty - (Number(item.sysQty) || 0);
+          let badge = '';
+          if (Math.abs(diffQty) < 0.001) {
+            badge = '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Cocok</span>';
+          } else if (diffQty > 0) {
+            badge = `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">+${fmtNum(diffQty)}</span>`;
+          } else {
+            badge = `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">${fmtNum(diffQty)}</span>`;
+          }
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-blue-50/60 dark:hover:bg-slate-700/50 text-[11px] border-b border-slate-100 dark:border-slate-700/70';
+          tr.innerHTML = `
+            <td class="py-2 px-2.5 text-center text-slate-400 font-bold">${globalIndex}</td>
+            <td class="py-2 px-3 font-semibold text-slate-800 dark:text-slate-100 max-w-[200px] truncate" title="${item.name || ''}">${item.name || '-'}</td>
+            <td class="py-2 px-2.5 text-right text-slate-500">${fmtNum(item.sysQty)}</td>
+            <td class="py-2 px-2.5 text-right font-bold text-slate-900 dark:text-white">${fmtNum(cQty)}</td>
+            <td class="py-2 px-2.5 text-right font-bold ${Math.abs(diffQty) < 0.001 ? 'text-emerald-600' : (diffQty > 0 ? 'text-blue-600' : 'text-rose-600')}">${(diffQty > 0 ? '+' : '') + fmtNum(diffQty)}</td>
+            <td class="py-2 px-2.5 text-center">${renderBatchBadgeHtml(item.batch, true)}</td>
+            <td class="py-2 px-2.5 text-right text-slate-600 dark:text-slate-300">${getItemPackSize(item) > 1 ? fmtNum(cMeter, 1) + ' dus' : '-'}</td>
+            <td class="py-2 px-2 text-center">${badge}</td>
+            <td class="py-2 px-2.5 text-slate-600 dark:text-slate-300 truncate max-w-[80px]">${item.loc || '-'}</td>
+            <td class="py-2 px-2 text-center no-print">
+              ${isEditBlockedByLock(item)
+                ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-400 font-bold text-[10px]">🔒</span>`
+                : `<button class="btn-master-edit p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-600 text-brand-600" data-id="${item.id}" title="Edit">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                  </button>`}
+            </td>`;
+          tbody.appendChild(tr);
+        });
+
+        // Pembatas tambahan di antara kelompok kategori.
+        if (groupIndex < groups.length - 1) {
+          const dividerRow = document.createElement('tr');
+          dividerRow.innerHTML = '<td colspan="10" class="h-2 bg-slate-100 dark:bg-slate-900/70 p-0"></td>';
+          tbody.appendChild(dividerRow);
+        }
+      });
+
+      tbody.querySelectorAll('.btn-master-edit').forEach(btn => {
         btn.addEventListener('click', (e) => {
           const id = parseInt(e.currentTarget.getAttribute('data-id'), 10);
           openCountModal(id);
@@ -11548,13 +11596,25 @@
           : 'recap-subtab-btn px-3 py-1.5 rounded-xl font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 hover:bg-indigo-100 shrink-0 transition flex items-center gap-1.5';
       }
 
-      if (viewProfile) viewProfile.classList.add('hidden');
-      if (viewDisc) viewDisc.classList.add('hidden');
-      if (viewAll) viewAll.classList.toggle('hidden', tab !== 'all');
-      viewUserHist.classList.toggle('hidden', tab !== 'user_history');
-      if (viewArchiveCmp) {
-        viewArchiveCmp.classList.toggle('hidden', tab !== 'archive_compare');
-        viewArchiveCmp.classList.toggle('flex', tab === 'archive_compare');
+      // Sembunyikan SEMUA panel lebih dahulu agar panel lama tidak tertinggal.
+      [viewProfile, viewDisc, viewAll, viewUserHist, viewArchiveCmp].forEach(view => {
+        if (view) {
+          view.classList.add('hidden');
+          view.classList.remove('flex');
+          view.style.display = 'none';
+        }
+      });
+
+      // Tampilkan tepat satu panel sesuai tab yang dipilih.
+      const activeView = tab === 'all' ? viewAll
+        : tab === 'user_history' ? viewUserHist
+        : tab === 'archive_compare' ? viewArchiveCmp
+        : tab === 'profile' ? viewProfile
+        : tab === 'discrepancy' ? viewDisc : null;
+      if (activeView) {
+        activeView.classList.remove('hidden');
+        activeView.style.display = tab === 'archive_compare' ? 'flex' : 'block';
+        if (tab === 'archive_compare') activeView.classList.add('flex');
       }
       if (tab === 'user_history') {
         renderRecapUserHistoryTable();
